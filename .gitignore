@@ -6,6 +6,13 @@ __pycache__/
 venv/
 jobs/
 logs/
+.local_eval_runs/
+.env
+.env.*
+*.key
+*.pem
+*api_key*
+*transcript*.jsonl
 /tmp/
 *.tmp
 .DS_Store
