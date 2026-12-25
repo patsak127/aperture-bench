@@ -219,8 +219,25 @@ def validate_policy_source(source: str) -> list[str]:
             return
 
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            # Nested functions/lambdas are closures: they keep the enclosing method's
+            # `self` unless they shadow it with a parameter of their own (any arg slot).
+            # Defaults, decorators, and annotations are evaluated in the enclosing scope,
+            # so they always keep the enclosing `in_method`. Any rebinding of `self`
+            # anywhere in the file is already caught by `self_rebound`.
+            args = node.args
+            params = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+            if args.vararg is not None:
+                params.append(args.vararg)
+            if args.kwarg is not None:
+                params.append(args.kwarg)
+            shadows_self = any(a.arg == "self" for a in params)
+            body_in_method = in_method and not shadows_self
             for child in ast.iter_child_nodes(node):
-                _visit(child, False)
+                if isinstance(node, ast.Lambda):
+                    is_body = child is node.body
+                else:
+                    is_body = any(child is stmt for stmt in node.body)
+                _visit(child, body_in_method if is_body else in_method)
             return
 
         for child in ast.iter_child_nodes(node):
